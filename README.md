@@ -27,7 +27,7 @@ To replicate any of the deployments in this repository:
 
 1. **Clone the repository:**
    ```bash
-   git clone https://github.com<your-username>/azure-infrastructure-labs.git
+   git clone https://github.com/abychen01/azure-infrastructure-labs.git
    cd azure-infrastructure-labs
    ```
 

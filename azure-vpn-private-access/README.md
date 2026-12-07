@@ -13,6 +13,7 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 * **Spoke VNet (`10.2.0.0/16`):** Hosts the isolated internal workload (`VM-IIS-PROD-01`) inside `snet-spoke` (`10.2.0.0/24`) with **no public IP address** exposed to the internet.
 * **VNet Peering & Gateway Transit:** Bi-directional peering between Hub and Spoke with `allow_gateway_transit` and `use_remote_gateways` enabled so authenticated VPN clients can reach Spoke workloads privately.
 * **Identity-Based P2S VPN (`10.3.0.0/24`):** Uses OpenVPN and native **Microsoft Entra ID** authentication—eliminating self-signed certificate overhead and enforcing identity verification before network access.
+* **Automated VPN Client & Profile Deployment (Microsoft Intune):** Rather than manually installing the client or importing XML profiles on endpoints, the **Azure VPN Client** (Microsoft Store App ID `9NP355QT2SQB`) is deployed via Intune App Deployment and `azurevpnconfig.xml` is automatically provisioned and maintained via [Intune Proactive Remediations (Azure-VPN-Profile)](https://github.com/abychen01/Intune-Proactive-Remediations/tree/main/Azure-VPN-Profile "Intune Proactive Remediations - Azure VPN Profile").
 * **Zero-Trust Spoke NSG (`NSG-SPOKE-AUSEAST-PROD-01`):** Attached at the subnet level (`snet-spoke`) with an explicit `Deny-All-Inbound` baseline (`Priority 4096`). Only traffic originating from the authenticated VPN client pool (`10.3.0.0/24`) and internal Hub/Spoke address spaces is permitted to reach **HTTP (Port 80)** and **RDP (Port 3389)**.
 * **Automated IIS Provisioning:** Uses the Azure `CustomScriptExtension` to silently install the `Web-Server` role, IIS Management Tools, and a custom landing page upon VM creation.
 * **Multi-VNet Private DNS (`blackdrag.com`):** Links the Private DNS Zone to the Hub VNet, Spoke VNet, and an external endpoint VNet (`vnet-southindia-1`), automatically registering VM hostnames alongside a dedicated `https://blackdrag.com` `A` record.
@@ -48,7 +49,7 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com<your-username>/<your-repo-name>.git
+git clone https://github.com/<your-username>/<your-repo-name>.git
 cd <your-repo-name>
 ```
 
@@ -89,9 +90,9 @@ Both the dedicated `internal` `A` record and the auto-registered `vm-iis-prod-01
 ![Azure Private DNS Zone Records](images/DNS-recordsets.png)
 
 ### 4. End-to-End VPN, Private DNS & IIS Access
-1. Download the VPN profile from `GW-HUB-AUSEAST-PROD-01` > **Point-to-site configuration** and import `azurevpnconfig.xml` into the Microsoft Azure VPN Client.
-2. Authenticate via Microsoft Entra ID to receive a tunnel IP from `10.3.0.0/24` (`10.3.0.2`).
-3. Resolve `https://blackdrag.com` via Azure Private DNS and access the Spoke IIS landing page:
+1. **Automated Endpoint Provisioning:** Deploy the Azure VPN Client app via Intune and push the downloaded `azurevpnconfig.xml` profile silently to target endpoints using the PowerShell remediation package in [Intune-Proactive-Remediations/Azure-VPN-Profile](https://github.com/abychen01/Intune-Proactive-Remediations/tree/main/Azure-VPN-Profile "Intune Proactive Remediations - Azure VPN Profile") (`Detect-AzureVpnProfile.ps1` & `Remediate-AzureVpnProfile.ps1`).
+2. **Authenticate via Entra ID:** Connect using Microsoft Entra ID credentials to receive a tunnel IP from `10.3.0.0/24` (`10.3.0.2`).
+3. **Verify Private DNS & Web Server:** Resolve `https://blackdrag.com` via Azure Private DNS and access the Spoke IIS landing page:
 
 ![End-to-End VPN, Private DNS, and IIS Verification](images/end-to-end-verification.png)
 

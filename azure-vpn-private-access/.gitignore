@@ -1,0 +1,23 @@
+# Terraform local directories
+**/.terraform/*
+
+# Terraform state files (contain sensitive values in plain text)
+*.tfstate
+*.tfstate.*
+
+# Crash log files
+crash.log
+crash.*.log
+
+# Variable files containing passwords or tenant IDs
+*.tfvars
+*.tfvars.json
+
+# Saved plan files
+*.tfplan
+tfplan
+
+# OS and editor clutter
+.DS_Store
+Thumbs.db
+.vscode/

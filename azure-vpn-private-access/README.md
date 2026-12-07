@@ -1,107 +1,110 @@
-# Hub-and-Spoke P2S VPN with Private DNS & Intune Deployment
+# Azure Hub-and-Spoke Lab: Entra ID P2S VPN, Zero-Trust NSG, IIS & Private DNS (Terraform)
 
-An end-to-end hybrid networking and endpoint automation lab built with **Terraform**, **Azure Private DNS**, and **Microsoft Intune**. This project provisions a segmented Hub-and-Spoke virtual network in Azure, establishes certificate-based Point-to-Site (P2S) OpenVPN connectivity, automates VPN client profile deployment via Intune Proactive Remediations, and enables internal FQDN resolution to a private IIS web server.
+This repository deploys an enterprise-style **Hub-and-Spoke network architecture** in Microsoft Azure using **Terraform**. It provisions a Point-to-Site (P2S) VPN Gateway authenticated via **Microsoft Entra ID**, an internal **Windows Server 2022 IIS web server** protected by a **Network Security Group (NSG)** in a Spoke VNet, and **Azure Private DNS** resolution across multiple Virtual Networks.
 
 ---
 
 ## Architecture Overview
 
 ```text
-[Windows Endpoint]
-   │  ├── 1. Intune Remediation deploys Azure VPN Client & XML Profile
-   │  └── 2. Connects via P2S OpenVPN (Cert Auth | Pool: 10.3.0.0/24)
-   ▼
-[Azure Hub VNet]
-   ├── GatewaySubnet ──► Virtual Network Gateway (VpnGw1AZ, Route-Based, BGP)
-   └── VNet Peering (Allow Gateway Transit)
-          │
-          ▼
-[Azure Spoke VNet]
-   ├── Workload Subnet ──► Windows Server VM (IIS Internal Web App, Private IP only)
-   └── Linked to ──► Azure Private DNS Zone (internal.contoso.local)
+  [ Remote Endpoint / South India VNet ]
+                    │
+         Entra ID Auth (OpenVPN)
+         Assigned Pool: 10.3.0.0/24
+                    ▼
+┌───────────────────────────────────────┐
+│         HUB VNet (10.1.0.0/16)        │
+│  ┌─────────────────────────────────┐  │
+│  │  VPN Gateway (VpnGw1AZ)         │  │
+│  │  GatewaySubnet (10.1.1.0/27)    │  │
+│  └────────────────┬────────────────┘  │
+└───────────────────┼───────────────────┘
+                    │ VNet Peering (Gateway Transit)
+                    ▼
+┌───────────────────────────────────────┐
+│        SPOKE VNet (10.2.0.0/16)       │
+│  ┌─────────────────────────────────┐  │
+│  │  snet-spoke (10.2.0.0/24)       │  │
+│  │  └── NSG (Allow 80/3389 VPN)    │  │
+│  │       └── VM-IIS-PROD-01        │  │
+│  │           (https://blackdrag.com) │
+│  └─────────────────────────────────┘  │
+└───────────────────────────────────────┘
 ```
 
 ### Key Components
-* **Hub-and-Spoke Networking:** Two peered VNets configured with `AllowGatewayTransit` on the hub and `UseRemoteGateways` on the spoke so remote VPN clients can reach spoke workloads without public IPs.
-* **Point-to-Site (P2S) VPN Gateway:** Standard `VpnGw1AZ` route-based gateway configured with OpenVPN protocol and X.509 root/client certificate authentication.
-* **Internal IIS Web Server:** A Windows Server VM deployed inside the spoke subnet with no public IP address, hosting an internal web application.
-* **Azure Private DNS:** A private DNS zone linked to the virtual networks (with DNS forwarding/resolution configured for P2S clients) to resolve the internal IIS site via custom FQDN.
-* **Intune Proactive Remediation:** Detection and remediation PowerShell scripts deployed via Microsoft Intune to silently install/configure the Azure VPN Client profile on managed endpoints.
+* **Hub VNet (`10.1.0.0/16`):** Hosts the Azure VPN Gateway (`VpnGw1AZ`) inside `GatewaySubnet` (`10.1.1.0/27`) and serves as the centralized transit hub.
+* **Spoke VNet (`10.2.0.0/16`):** Hosts the isolated internal workload (`VM-IIS-PROD-01`) inside `snet-spoke` (`10.2.0.0/24`) with **no public IP address** exposed to the internet.
+* **VNet Peering & Gateway Transit:** Bi-directional peering between Hub and Spoke with `allow_gateway_transit` and `use_remote_gateways` enabled so authenticated VPN clients can reach Spoke workloads privately.
+* **Identity-Based P2S VPN (`10.3.0.0/24`):** Uses OpenVPN and native **Microsoft Entra ID** authentication—eliminating self-signed certificate overhead and enforcing identity verification before network access.
+* **Zero-Trust Spoke NSG (`NSG-SPOKE-AUSEAST-PROD-01`):** Attached at the subnet level (`snet-spoke`) with an explicit `Deny-All-Inbound` baseline (`Priority 4096`). Only traffic originating from the authenticated VPN client pool (`10.3.0.0/24`) and internal Hub/Spoke address spaces is permitted to reach **HTTP (Port 80)** and **RDP (Port 3389)**.
+* **Automated IIS Provisioning:** Uses the Azure `CustomScriptExtension` to silently install the `Web-Server` role, IIS Management Tools, and a custom landing page upon VM creation.
+* **Multi-VNet Private DNS (`blackdrag.com`):** Links the Private DNS Zone to the Hub VNet, Spoke VNet, and an external endpoint VNet (`vnet-southindia-1`), automatically registering VM hostnames alongside a dedicated `https://blackdrag.com` `A` record.
 
 ---
 
 ## Repository Structure
 
 ```text
-hub-spoke-p2s-vpn-intune-dns/
-├── terraform/
-│   ├── main.tf              # Core infrastructure (VNets, Peering, VPN Gateway, Windows VM)
-│   ├── variables.tf         # Input variable declarations
-│   ├── outputs.tf           # Resource IDs and private IP outputs
-│   └── terraform.tfvars     # Environment-specific values (gitignored)
-├── intune-remediation/
-│   ├── detect-vpn-profile.ps1     # Checks if the Azure VPN profile is present
-│   └── remediate-vpn-profile.ps1  # Installs/imports the Azure VPN profile XML
-└── README.md
+├── providers.tf   # Terraform version constraints and AzureRM provider configuration
+├── variables.tf   # Input variables for networking, NSG, VPN, Entra ID, and VM sizing
+├── main.tf        # Core infrastructure: VNets, Peering, NSG, VPN Gateway, VM, IIS, and Private DNS
+└── outputs.tf     # Outputs for Resource Group, VPN Gateway Public IP, and IIS Private IP
 ```
 
 ---
 
 ## Prerequisites
 
-* **Azure Subscription** with permissions to create networking, compute, and DNS resources.
-* **Terraform** `>= 1.6.0` and **Azure CLI** installed locally.
-* **Self-Signed Root & Client Certificates** generated for P2S VPN authentication (Base64-encoded `.cer` data for `var.root_cert_data`).
-* **Microsoft Intune** license (for testing automated profile deployment via Remediations) and a Windows 10/11 test endpoint with the **Azure VPN Client** installed.
+1. **Azure Subscription** with permissions to create networking, compute, security, and DNS resources.
+2. **Microsoft Entra ID Tenant** with the official **Azure VPN Client** enterprise application (`c632b3df-fb67-4d84-bdcf-b95ad541b5c8`) consented/registered.
+3. **Terraform CLI** (`>= 1.6.0`) and **Azure CLI** (`az login`) installed locally.
 
 ---
 
-## Deployment Guide
+## Deployment Instructions
 
-### 1. Provision Azure Infrastructure with Terraform
-1. Navigate to the Terraform directory and initialize providers:
-   ```bash
-   cd terraform
-   terraform init
-   ```
-2. Create a `terraform.tfvars` file with your environment details (resource names, CIDR ranges, VM credentials, and your Base64-encoded P2S root certificate).
-3. Review and apply the configuration:
-   ```bash
-   terraform plan -out=tfplan
-   terraform apply tfplan
-   ```
-   > **Note:** Provisioning the `VpnGw1AZ` Virtual Network Gateway typically takes **25–40 minutes**.
+### 1. Clone the Repository
+```bash
+git clone https://github.com<your-username>/<your-repo-name>.git
+cd <your-repo-name>
+```
 
-### 2. Configure IIS & Azure Private DNS
-1. Connect to the spoke Windows Server VM (via Azure Bastion or temporary management access) and install the **Web Server (IIS)** role:
+### 2. Configure Sensitive Variables
+Create a `terraform.tfvars` file in the project root (ensure `*.tfvars` is listed in `.gitignore` so credentials and tenant IDs are never committed):
+
+```hcl
+tenant_id         = "<YOUR-ENTRA-TENANT-ID>"
+vm_admin_username = "abychen"
+vm_admin_password = "<YOUR-STRONG-VM-PASSWORD>"
+```
+
+### 3. Initialize & Deploy
+```bash
+terraform init
+terraform plan
+terraform apply
+```
+*(Note: Provisioning the Azure VPN Gateway typically takes 25–35 minutes.)*
+
+---
+
+## Verification Steps
+
+1. **Download the VPN Profile:** In the Azure Portal, navigate to `GW-HUB-AUSEAST-PROD-01` > **Point-to-site configuration** > **Download VPN client**, and import `azurevpnconfig.xml` into the Microsoft Azure VPN Client.
+2. **Authenticate via Entra ID:** Connect using your Entra ID credentials. Once established, the tunnel assigns your client an IP from `10.3.0.0/24`—the exact source range whitelisted by the Spoke NSG.
+3. **Verify Private DNS & Web Server:** From your VPN-connected machine inside a linked VNet, confirm private DNS resolution and open the IIS landing page:
    ```powershell
-   Install-WindowsFeature -Name Web-Server -IncludeManagementTools
+   nslookup https://blackdrag.com
    ```
-2. Create an **Azure Private DNS Zone** (e.g., `corp.internal`) and add **Virtual Network Links** to both `vnet_hub` and `vnet_spoke`.
-3. Add an **A Record** pointing your desired hostname (e.g., `intranet.corp.internal`) to the private IP address of `nic-iis-server-01`.
-4. Ensure P2S clients can query Azure Private DNS (via an Azure DNS Private Resolver inbound endpoint in the hub VNet or custom DNS settings pushed in the VPN profile XML).
-
-### 3. Deploy the VPN Profile via Intune Remediation
-1. Download the **VPN Client Profile** package from the Azure Portal under your Virtual Network Gateway's **Point-to-site configuration** blade and extract `azurevpnconfig.xml`.
-2. In the **Microsoft Intune Admin Center**, go to **Devices > Scripts and remediations > Create**.
-3. Upload `detect-vpn-profile.ps1` (verifies whether the profile exists in `%LOCALAPPDATA%\Packages\Microsoft.AzureVpn_8wekyb3d8bbwe\LocalState`) and `remediate-vpn-profile.ps1` (deploys the `azurevpnconfig.xml` profile).
-4. Assign the remediation package to your target Windows device group.
+   Open a browser and navigate to **`http://blackdrag.com`** (or **`http://blackdrag.com`**).
 
 ---
 
-## Verification & Testing
+## Cost Management & Cleanup
 
-1. **Endpoint Profile Check:** Confirm the Intune remediation reports **With issues -> Fixed** and the VPN profile appears inside the Windows Azure VPN Client.
-2. **VPN Tunnel Connection:** Connect to the VPN from the endpoint and verify an IP is assigned from the `10.3.0.0/24` client address pool.
-3. **DNS & Internal Web Access:** Open a browser on the endpoint and navigate to `http://corp.internal` to confirm DNS resolution over the tunnel and connectivity to the spoke IIS server.
-
----
-
-## Cleanup
-
-Because `VpnGw1AZ` and Standard Public IPs incur hourly charges, destroy the lab resources once testing is complete:
+The `VpnGw1AZ` gateway incurs hourly charges for as long as it remains provisioned. When you finish testing, destroy all lab resources to stop billing:
 
 ```bash
-cd terraform
-terraform destroy -auto-approve
+terraform destroy
 ```

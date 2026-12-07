@@ -6,7 +6,7 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 
 ## Architecture Overview
 
-![Azure Hub-and-Spoke Architecture Diagram](images/architecture-diagram.png)
+![Azure Hub-and-Spoke Architecture Diagram](images/architecture-diagram.jpg)
 
 ### Key Components
 * **Hub VNet (`10.1.0.0/16`):** Hosts the Azure VPN Gateway (`VpnGw1AZ`) inside `GatewaySubnet` (`10.1.1.0/27`) and serves as the centralized transit hub.

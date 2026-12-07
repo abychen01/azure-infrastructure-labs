@@ -15,7 +15,7 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 * **Identity-Based P2S VPN (`10.3.0.0/24`):** Uses OpenVPN and native **Microsoft Entra ID** authentication—eliminating self-signed certificate overhead and enforcing identity verification before network access.
 * **Automated VPN Client & Profile Deployment (Microsoft Intune):** Rather than manually installing the client or importing XML profiles on endpoints, the **Azure VPN Client** (Microsoft Store App ID `9NP355QT2SQB`) is deployed via Intune App Deployment and `azurevpnconfig.xml` is automatically provisioned and maintained via [Intune Proactive Remediations (Azure-VPN-Profile)](https://github.com/abychen01/Intune-Proactive-Remediations/tree/main/Azure-VPN-Profile "Intune Proactive Remediations - Azure VPN Profile").
 * **Zero-Trust Spoke NSG (`NSG-SPOKE-AUSEAST-PROD-01`):** Attached at the subnet level (`snet-spoke`) with an explicit `Deny-All-Inbound` baseline (`Priority 4096`). Only traffic originating from the authenticated VPN client pool (`10.3.0.0/24`) and internal Hub/Spoke address spaces is permitted to reach **HTTP (Port 80)** and **RDP (Port 3389)**.
-* **Automated IIS Provisioning:** Uses the Azure `CustomScriptExtension` to silently install the `Web-Server` role, IIS Management Tools, and a custom landing page upon VM creation.
+* **Automated IIS Provisioning:** Uses the Azure `CustomScriptExtension` to silently install the `Web-Server` role and IIS Management Tools.
 * **Multi-VNet Private DNS (`blackdrag.com`):** Links the Private DNS Zone to the Hub VNet, Spoke VNet, and an external endpoint VNet (`vnet-southindia-1`), automatically registering VM hostnames alongside a dedicated `https://blackdrag.com` `A` record.
 
 ---
@@ -49,8 +49,8 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 
 ### 1. Clone the Repository
 ```bash
-git clone https://github.com/<your-username>/<your-repo-name>.git
-cd <your-repo-name>
+git clone https://github.com
+cd azure-infrastructure-labs/azure-vpn-private-access
 ```
 
 ### 2. Configure Sensitive Variables

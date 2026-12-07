@@ -6,31 +6,7 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 
 ## Architecture Overview
 
-```text
-  [ Remote Endpoint / South India VNet ]
-                    │
-         Entra ID Auth (OpenVPN)
-         Assigned Pool: 10.3.0.0/24
-                    ▼
-┌───────────────────────────────────────┐
-│         HUB VNet (10.1.0.0/16)        │
-│  ┌─────────────────────────────────┐  │
-│  │  VPN Gateway (VpnGw1AZ)         │  │
-│  │  GatewaySubnet (10.1.1.0/27)    │  │
-│  └────────────────┬────────────────┘  │
-└───────────────────┼───────────────────┘
-                    │ VNet Peering (Gateway Transit)
-                    ▼
-┌───────────────────────────────────────┐
-│        SPOKE VNet (10.2.0.0/16)       │
-│  ┌─────────────────────────────────┐  │
-│  │  snet-spoke (10.2.0.0/24)       │  │
-│  │  └── NSG (Allow 80/3389 VPN)    │  │
-│  │       └── VM-IIS-PROD-01        │  │
-│  │           (https://blackdrag.com) │
-│  └─────────────────────────────────┘  │
-└───────────────────────────────────────┘
-```
+![Azure Hub-and-Spoke Architecture Diagram](images/architecture-diagram.png)
 
 ### Key Components
 * **Hub VNet (`10.1.0.0/16`):** Hosts the Azure VPN Gateway (`VpnGw1AZ`) inside `GatewaySubnet` (`10.1.1.0/27`) and serves as the centralized transit hub.
@@ -46,10 +22,16 @@ This repository deploys an enterprise-style **Hub-and-Spoke network architecture
 ## Repository Structure
 
 ```text
-├── providers.tf   # Terraform version constraints and AzureRM provider configuration
-├── variables.tf   # Input variables for networking, NSG, VPN, Entra ID, and VM sizing
-├── main.tf        # Core infrastructure: VNets, Peering, NSG, VPN Gateway, VM, IIS, and Private DNS
-└── outputs.tf     # Outputs for Resource Group, VPN Gateway Public IP, and IIS Private IP
+├── images/
+│   ├── architecture-diagram.png      # Custom Hub-and-Spoke architecture diagram
+│   ├── DNS-recordsets.png            # Private DNS Zone manual & auto-registered A records
+│   ├── end-to-end-verification.png   # End-to-end VPN, Private DNS & IIS verification proof
+│   ├── network topology.png          # Azure Network Watcher Hub-and-Spoke topology map
+│   └── NSG.png                       # Spoke NSG zero-trust inbound rules & subnet association
+├── providers.tf                      # Terraform version constraints and AzureRM provider configuration
+├── variables.tf                      # Input variables for networking, NSG, VPN, Entra ID, and VM sizing
+├── main.tf                           # Core infrastructure: VNets, Peering, NSG, VPN Gateway, VM, IIS & DNS
+└── outputs.tf                        # Outputs for Resource Group, VPN Gateway Public IP & IIS Private IP
 ```
 
 ---
@@ -89,15 +71,29 @@ terraform apply
 
 ---
 
-## Verification Steps
+## Verification & Results
 
-1. **Download the VPN Profile:** In the Azure Portal, navigate to `GW-HUB-AUSEAST-PROD-01` > **Point-to-site configuration** > **Download VPN client**, and import `azurevpnconfig.xml` into the Microsoft Azure VPN Client.
-2. **Authenticate via Entra ID:** Connect using your Entra ID credentials. Once established, the tunnel assigns your client an IP from `10.3.0.0/24`—the exact source range whitelisted by the Spoke NSG.
-3. **Verify Private DNS & Web Server:** From your VPN-connected machine inside a linked VNet, confirm private DNS resolution and open the IIS landing page:
-   ```powershell
-   nslookup https://blackdrag.com
-   ```
-   Open a browser and navigate to **`http://blackdrag.com`** (or **`http://blackdrag.com`**).
+### 1. Azure Network Watcher Topology
+Deployed Hub-and-Spoke VNet peering connecting `VNET-HUB-AUSEAST-PROD-01` to `VNET-SPOKE-AUSEAST-PROD-01`, `snet-spoke`, the attached NSG, and `VM-IIS-PROD-01`:
+
+![Azure Network Watcher Topology](images/network%20topology.png)
+
+### 2. Zero-Trust Subnet Security (`NSG-SPOKE-AUSEAST-PROD-01`)
+Inbound access to `snet-spoke` is restricted strictly to the authenticated VPN client pool (`10.3.0.0/24`) and internal VNet subnets, with all other inbound traffic explicitly denied:
+
+![Spoke NSG Zero-Trust Inbound Rules](images/NSG.png)
+
+### 3. Private DNS Zone Records (`blackdrag.com`)
+Both the dedicated `internal` `A` record and the auto-registered `vm-iis-prod-01` record resolve privately across all linked Virtual Networks:
+
+![Azure Private DNS Zone Records](images/DNS-recordsets.png)
+
+### 4. End-to-End VPN, Private DNS & IIS Access
+1. Download the VPN profile from `GW-HUB-AUSEAST-PROD-01` > **Point-to-site configuration** and import `azurevpnconfig.xml` into the Microsoft Azure VPN Client.
+2. Authenticate via Microsoft Entra ID to receive a tunnel IP from `10.3.0.0/24` (`10.3.0.2`).
+3. Resolve `https://blackdrag.com` via Azure Private DNS and access the Spoke IIS landing page:
+
+![End-to-End VPN, Private DNS, and IIS Verification](images/end-to-end-verification.png)
 
 ---
 

@@ -139,7 +139,7 @@ variable "vpn_client_address_space" {
 variable "tenant_id" {
   description = "Microsoft Entra ID Tenant ID used for P2S VPN authentication"
   type        = string
-  default     = "INSERT YOUR TENANT ID HERE#"
+  default     = "INSERT TENANT ID HERE"
 }
 
 # ==============================================================================

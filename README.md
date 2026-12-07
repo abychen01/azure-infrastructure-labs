@@ -2,21 +2,23 @@
 
 Hands-on Microsoft Azure infrastructure deployments, networking topologies, identity management, and automation scripts using Azure CLI, PowerShell, and Infrastructure as Code (IaC).
 
-This repository serves as a practical portfolio of core Azure administration and architecture implementations—covering virtual networking, identity & governance, storage solutions, compute workloads, and monitoring.
+This repository serves as a practical portfolio of core Azure administration and architecture implementations—covering virtual networking, identity & governance, storage solutions, compute workloads, and security.
 
 ---
 
 ## Table of Contents
 
-<!-- Add project links here -->
+| Lab / Project | Description | Key Technologies |
+| :--- | :--- | :--- |
+| **[Hub-and-Spoke Private Access & Entra ID P2S VPN](./azure-vpn-private-access)** | Deploys a Hub-and-Spoke network topology with an Entra ID-authenticated Point-to-Site VPN Gateway, a Zero-Trust Spoke NSG, an internal IIS web server, and multi-VNet Private DNS resolution. | Terraform, Azure VNet Peering, VPN Gateway, Entra ID, NSG, Private DNS, Intune |
 
 ---
 
 ## Tools & Technologies
 
-* **Cloud Platform:** Microsoft Azure (Entra ID, VNets, VMs, Storage, Monitor, Policy)
-* **Automation & Scripting:** Azure CLI, PowerShell (`Az` module), Bash
-* **Infrastructure as Code:** Bicep, ARM Templates, Terraform *(update based on what you use)*
+* **Cloud Platform:** Microsoft Azure (Entra ID, VNets, VPN Gateway, Private DNS, NSGs, VMs, Storage, Policy)
+* **Infrastructure as Code:** Terraform
+* **Automation & Endpoint Management:** Azure CLI, PowerShell, Microsoft Intune (Proactive Remediations)
 * **Diagramming:** Draw.io / Excalidraw
 
 ---
@@ -39,10 +41,4 @@ To replicate any of the deployments in this repository:
 
 3. **Navigate to a project folder** and follow the individual `README.md` instructions inside that directory to deploy and clean up resources.
 
-> **Cost Management Note:** Always remember to run the cleanup commands or delete the resource group (`az group delete --name <rg-name> --yes --no-wait`) after completing a lab to avoid unexpected Azure charges.
-
----
-
-## License
-
-This project is licensed under the [MIT License](LICENSE).
+> **Cost Management Note:** Always remember to run `terraform destroy` or delete the resource group (`az group delete --name <rg-name> --yes --no-wait`) immediately after completing a lab to avoid ongoing Azure charges.

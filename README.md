@@ -11,6 +11,7 @@ This repository serves as a practical portfolio of core Azure administration and
 | Lab / Project | Description | Key Technologies |
 | :--- | :--- | :--- |
 | **[Hub-and-Spoke Private Access & Entra ID P2S VPN](./azure-vpn-private-access)** | Deploys a Hub-and-Spoke network topology with an Entra ID-authenticated Point-to-Site VPN Gateway, a Zero-Trust Spoke NSG, an internal IIS web server, and multi-VNet Private DNS resolution. | Terraform, Azure VNet Peering, VPN Gateway, Entra ID, NSG, Private DNS, Intune |
+| **[High Availability Windows IIS Web Farm & Load Balancer](./azure-ha-windows-lb)** | Deploys a multi-VM Windows Server 2022 IIS web farm inside an Availability Set behind an Azure Standard Load Balancer, featuring automated PowerShell provisioning, Inbound NAT rules for RDP access, and Outbound SNAT for private VMs. | Terraform, Azure Load Balancer (NAT & SNAT), Availability Sets, Windows Server, IIS, PowerShell, NSG |
 
 ---
 
